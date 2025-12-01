@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+    body {
+        background: linear-gradient(135deg, #1a1d35 0%, #272C39 100%);
+        min-height: 100vh;
+        padding-bottom: 3rem;
+    }
+    
+    .page-title {
+        color: white;
+        font-size: 3rem;
+        font-weight: 700;
+        text-align: center;
+        margin: 3rem 0;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+
+    .stats-row {
+        margin-bottom: 3rem;
+    }
+
+    .stat-card {
+        background: #272C39;
+        border-radius: 15px;
+        padding: 2rem;
+        text-align: center;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        color: white;
+        margin-bottom: 1rem;
+        transition: transform 0.3s ease;
+    }
+
+    .stat-card:hover {
+        transform: translateY(-5px);
+    }
+
+    .stat-card.primary {
+        border-top: 4px solid #7269E3;
+    }
+
+    .stat-card.success {
+        border-top: 4px solid #98DEA3;
+    }
+
+    .stat-card.danger {
+        border-top: 4px solid #FF6B6B;
+    }
+
+    .stat-card.warning {
+        border-top: 4px solid #FDB022;
+    }
+
+    .stat-card h5 {
+        color: #b8bcc8;
+        font-size: 1.1rem;
+        margin-bottom: 1rem;
+        font-weight: 500;
+    }
+
+    .stat-card h2 {
+        color: white;
+        font-size: 2.5rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    /* Animated Badge */
+    .stat-card h2 span {
+        display: inline-block;
+    }
+
+    /* Button Group Styling */
+    .button-group {
+        display: flex;
+        gap: 1rem;
+        justify-content: center;
+        margin: 2rem auto 3rem;
+        max-width: 600px;
+        flex-wrap: wrap;
+    }
+
+    .action-button {
+        flex: 1;
+        min-width: 250px;
+        padding: 1rem 2rem;
+        border: none;
+        border-radius: 12px;
+        font-size: 1.1rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+    }
+
+    .btn-pending {
+        background: #FDB022 !important;
+        color: #1a1d35 !important;
+        border: none !important;
+    }
+
+    .btn-pending:hover {
+        background: #FDBD3A !important;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(253, 176, 34, 0.4);
+    }
+
+    .btn-view-all {
+        background: #17A2B8 !important;
+        color: white !important;
+        border: none !important;
+    }
+
+    .btn-view-all:hover {
+        background: #1BB5CD !important;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(23, 162, 184, 0.4);
+    }
+
+    .section-title {
+        color: white;
+        font-size: 2rem;
+        margin: 4rem 0 2rem;
+        text-align: center;
+        font-weight: 600;
+    }
+
+    /* Interactive Analytics Styling */
+    .analytics-card {
+        background: #272C39;
+        border-radius: 20px;
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        border: 1px solid #3d4463;
+        transition: all 0.3s ease;
+    }
+
+    .analytics-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 25px 70px rgba(114, 105, 227, 0.2);
+        border-color: #7269E3;
+    }
+
+    .chart-wrapper {
+        background: rgba(45, 50, 80, 0.3);
+        border-radius: 15px;
+        padding: 1rem;
+        min-height: 450px;
+    }
+
+    .chart-wrapper > div {
+        width: 100% !important;
+        height: 100% !important;
+    }
+
+    /* Real-time Notification */
+    #live-notification {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        z-index: 9999;
+        display: none;
+    }
+
+    .notification-alert {
+        background: linear-gradient(135deg, #98DEA3, #a8e8b3);
+        color: #1a1d35;
+        padding: 1.5rem;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+        border: none;
+        font-weight: 600;
+    }
+
+    @media (max-width: 768px) {
+        .button-group {
+            flex-direction: column;
+        }
+
+        .action-button {
+            width: 100%;
+        }
+        
+        .chart-wrapper {
+            min-height: 350px;
+        }
+
+        .stat-card {
+            margin-bottom: 1.5rem;
+        }
+    }
+</style>
+
+<div class="container">
+    <h1 class="page-title">Admin Dashboard</h1>
+
+    <!-- Stats Cards with 4 columns -->
+    <div class="row stats-row">
+        <div class="col-md-3">
+            <div class="stat-card primary">
+                <h5>Total Students</h5>
+                <h2>{{ total }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card success">
+                <h5>Passed</h5>
+                <h2>{{ passed }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card danger">
+                <h5>Failed</h5>
+                <h2>{{ failed }}</h2>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card warning">
+                <h5>Pending Requests</h5>
+                <h2><span id="pending-badge">{{ pending }}</span></h2>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="button-group">
+        <a href="/admin/pending" class="action-button btn-pending">
+            Pending Requests ({{ pending }})
+        </a>
+        <a href="/admin/students" class="action-button btn-view-all">
+            View All Students
+        </a>
+    </div>
+
+    <!-- Replace the analytics section with this -->
+    <h3 class="section-title">Student Performance Analytics</h3>
+
+    <div class="row">
+        <div class="col-12 mb-4">
+            <div class="analytics-card">
+                <div class="chart-wrapper">
+                    {{ plot1 | safe }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="analytics-card">
+                <div class="chart-wrapper">
+                    {{ plot2 | safe }}
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6 mb-4">
+            <div class="analytics-card">
+                <div class="chart-wrapper">
+                    {{ plot3 | safe }}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Real-time Notification -->
+    <div id="live-notification">
+        <div class="notification-alert">
+            <strong>🔔 New Request!</strong> <span id="notif-msg"></span>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<!-- SocketIO Script (only on admin dashboard) -->
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+    const socket = io();
+
+    socket.on('new_request', (data) => {
+        // Update badge with animation
+        const badge = document.getElementById('pending-badge');
+        let current = parseInt(badge.innerText);
+        badge.innerText = current + 1;
+        
+        // Add bounce animation
+        badge.style.animation = 'bounce 0.5s';
+        setTimeout(() => {
+            badge.style.animation = '';
+        }, 500);
+
+        // Show toast notification
+        document.getElementById('notif-msg').innerText = data.message;
+        const notification = document.getElementById('live-notification');
+        notification.style.display = 'block';
+        
+        // Hide after 5 seconds
+        setTimeout(() => {
+            notification.style.display = 'none';
+        }, 5000);
+    });
+</script>
+
+<!-- Simple bounce animation -->
+<style>
+    @keyframes bounce {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.2); }
+    }
+</style>
+{% endblock %}

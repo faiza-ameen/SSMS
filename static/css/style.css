@@ -1,0 +1,50 @@
+/* Base Styles - Computer Networks: Cookie-driven theming */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #1a1d35 0%, #272C39 100%);
+    min-height: 100vh;
+    transition: background 0.3s ease, color 0.3s ease;
+}
+
+/* Navbar */
+.navbar {
+    background: #7269E3 !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.navbar-brand {
+    font-size: 1.8rem;
+    font-weight: bold;
+    color: white !important;
+}
+
+.navbar-nav .nav-link {
+    color: rgba(255, 255, 255, 0.9) !important;
+}
+
+.navbar-nav .nav-link:hover {
+    color: white !important;
+}
+
+/* Alerts */
+.alert {
+    border-radius: 10px;
+}
+
+/* Light Theme Overrides - Applied via cookie */
+body.light-theme {
+    background: linear-gradient(135deg, #f0f2f5 0%, #ffffff 100%);
+    color: #212529;
+}
+
+body.light-theme .card,
+body.light-theme .login-container,
+body.light-theme .analytics-card {
+    background: #ffffff;
+    color: #212529;
+}
+
+body.light-theme .form-control {
+    background: #f8f9fa !important;
+    color: #212529 !important;
+}

@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+    body {
+        background: linear-gradient(135deg, #1a1d35 0%, #272C39 100%);
+        min-height: 100vh;
+        padding-bottom: 3rem;
+    }
+
+    .page-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 2rem 0 3rem;
+        flex-wrap: wrap;
+        gap: 1rem;
+        padding: 0 2rem;
+    }
+
+    .page-title {
+        color: white;
+        font-size: 2.5rem;
+        font-weight: 700;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        margin: 0;
+    }
+
+    .back-button {
+        background: #7269E3 !important;
+        color: white !important;
+        padding: 1rem 2rem;
+        border: none !important;
+        border-radius: 10px;
+        font-size: 1rem;
+        font-weight: 600;
+        text-decoration: none !important;
+        display: inline-block;
+        transition: all 0.3s ease;
+    }
+
+    .back-button:hover {
+        background: #8379e8 !important;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(114, 105, 227, 0.4);
+    }
+
+    .table-wrapper {
+        background: #2d3250;
+        border-radius: 20px;
+        padding: 0;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        overflow: hidden;
+        margin: 0 2rem;
+        border: 1px solid #3d4463;
+    }
+
+    .table-responsive {
+        overflow-x: auto;
+    }
+
+    .custom-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 0;
+    }
+
+    .custom-table thead {
+        background: linear-gradient(135deg, #7c6fd6, #9b8ce8);
+    }
+
+    .custom-table thead th {
+        padding: 1.2rem 1.5rem;
+        text-align: left;
+        font-weight: 600;
+        font-size: 1rem;
+        color: white;
+        border: none;
+        white-space: nowrap;
+    }
+
+    .custom-table tbody tr {
+        background: #2d3250;
+        border-bottom: 1px solid #3d4463;
+        transition: all 0.2s ease;
+    }
+
+    .custom-table tbody tr:hover {
+        background: #363b5e;
+    }
+
+    .custom-table tbody td {
+        padding: 1.2rem 1.5rem;
+        color: #9ca3af;
+        font-size: 0.95rem;
+        border: none;
+    }
+
+    .custom-table tbody td:first-child {
+        color: white;
+        font-weight: 700;
+        font-size: 1rem;
+    }
+
+    .score-badge {
+        display: inline-block;
+        padding: 0.5rem 1rem;
+        border-radius: 25px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: center;
+        min-width: 55px;
+    }
+
+    .score-badge.high {
+        background: #98DEA3;
+        color: #1a1d35;
+    }
+
+    .score-badge.low {
+        background: #FF6B6B;
+        color: white;
+    }
+
+    .status-badge {
+        display: inline-block;
+        padding: 0.5rem 1rem;
+        border-radius: 25px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-align: center;
+        min-width: 70px;
+    }
+
+    .status-badge.pass {
+        background: #98DEA3;
+        color: #1a1d35;
+    }
+
+    .status-badge.fail {
+        background: #FF6B6B;
+        color: white;
+    }
+</style>
+
+<div class="page-header">
+    <h1 class="page-title">All Students ({{ students|length }})</h1>
+    <a href="/admin/dashboard" class="back-button">← Back to Dashboard</a>
+</div>
+
+<div class="table-wrapper">
+    <div class="table-responsive">
+        <table class="custom-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Gender</th>
+                    <th>Study Hours</th>
+                    <th>Attendance %</th>
+                    <th>Past Score</th>
+                    <th>Final Score</th>
+                    <th>Status</th>
+                    <th>Internet</th>
+                    <th>Activities</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students %}
+                {% set score = s.final_score if s.final_score is not none else 0 %}
+                <tr>
+                    <td><strong>{{ s.student_id }}</strong></td>
+                    <td>{{ s.gender }}</td>
+                    <td>{{ s.study_hours|round(1) }}</td>
+                    <td>{{ s.attendance|round(1) }}</td>
+                    <td>{{ s.past_scores }}</td>
+
+                    <td>
+                        <span class="score-badge {{ 'high' if score >= 60 else 'low' }}">
+                            {{ score if score != 0 else 'N/A' }}
+                        </span>
+                    </td>
+
+                    <td>
+                        <span class="status-badge {{ 'pass' if s.pass_fail == 'Pass' else 'fail' }}">
+                            {{ s.pass_fail }}
+                        </span>
+                    </td>
+
+                    <td>{{ s.internet }}</td>
+                    <td>{{ s.extracurricular }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}

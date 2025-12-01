@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="mb-4">Teacher Dashboard</h1>
+
+<div class="alert alert-warning">
+    <h4>Students with Low Attendance (&lt;75%)</h4>
+    <ul>
+        {% for s in low_att %}
+        <li><strong>{{ s.student_id }}</strong> - Attendance: {{ s.attendance }}%</li>
+        {% else %}
+        <li>No student has low attendance. Great!</li>
+        {% endfor %}
+    </ul>
+</div>
+
+<div class="alert alert-danger">
+    <h4>Students at Risk (Score &lt;60)</h4>
+    <ul>
+        {% for s in at_risk %}
+        <li><strong>{{ s.student_id }}</strong> - Score: {{ s.final_score }}</li>
+        {% else %}
+        <li>All students are performing well!</li>
+        {% endfor %}
+    </ul>
+</div>
+{% endblock %}

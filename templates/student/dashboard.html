@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+    body {
+        background: linear-gradient(135deg, #1a1d35 0%, #272C39 100%);
+        min-height: 100vh;
+        padding-bottom: 3rem;
+    }
+
+    .dashboard-container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+    }
+
+    .page-title {
+        color: white;
+        font-size: 3rem;
+        font-weight: 700;
+        text-align: center;
+        margin: 3rem 0;
+    }
+
+    .predictor-card {
+        background: #272C39;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        border: 1px solid #3d4463;
+    }
+
+    .card-header-custom {
+        background: linear-gradient(135deg, #7c6fd6, #9b8ce8);
+        padding: 2rem;
+        text-align: center;
+    }
+
+    .card-header-custom h3 {
+        color: white;
+        font-size: 1.8rem;
+        font-weight: 700;
+        margin: 0;
+    }
+
+    .card-body-custom {
+        padding: 3rem;
+        background: #272C39;
+    }
+
+    .form-group-custom {
+        margin-bottom: 2rem;
+    }
+
+    .form-label-custom {
+        color: white;
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin-bottom: 0.8rem;
+        display: block;
+    }
+
+    .form-control-custom {
+        width: 100%;
+        padding: 1rem 1.2rem;
+        font-size: 1.1rem;
+        border: 2px solid #3d4463;
+        border-radius: 10px;
+        background: #2d3250;
+        color: white;
+        transition: all 0.3s ease;
+    }
+
+    .form-control-custom:focus {
+        outline: none;
+        border-color: #7269E3;
+        background: #363b5e;
+        box-shadow: 0 0 0 3px rgba(114, 105, 227, 0.2);
+    }
+
+    .form-hint {
+        color: #9ca3af;
+        font-size: 0.9rem;
+        margin-top: 0.5rem;
+        display: block;
+    }
+
+    .predict-button {
+        width: 100%;
+        padding: 1.2rem;
+        background: #28a745;
+        color: white;
+        border: none;
+        border-radius: 10px;
+        font-size: 1.2rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        margin-top: 1rem;
+    }
+
+    .predict-button:hover {
+        background: #218838;
+        transform: translateY(-2px);
+        box-shadow: 0 5px 20px rgba(40, 167, 69, 0.4);
+    }
+
+    .result-card {
+        background: #272C39;
+        border-radius: 20px;
+        padding: 3rem;
+        margin-top: 2rem;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+        border: 3px solid;
+    }
+
+    .result-card.excellent {
+        border-color: #28a745;
+    }
+
+    .result-card.good {
+        border-color: #17a2b8;
+    }
+
+    .result-card.warning {
+        border-color: #ffc107;
+    }
+
+    .result-card.danger {
+        border-color: #dc3545;
+    }
+
+    .result-card h2 {
+        color: white;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+    }
+
+    .result-score {
+        font-size: 4rem;
+        font-weight: 800;
+        margin: 1rem 0;
+    }
+
+    .result-card.excellent .result-score {
+        color: #28a745;
+    }
+
+    .result-card.good .result-score {
+        color: #17a2b8;
+    }
+
+    .result-card.warning .result-score {
+        color: #ffc107;
+    }
+
+    .result-card.danger .result-score {
+        color: #dc3545;
+    }
+
+    .result-message {
+        font-size: 1.5rem;
+        font-weight: 600;
+        color: #b8bcc8;
+        margin-top: 1rem;
+    }
+
+    .footer-text {
+        text-align: center;
+        margin-top: 2rem;
+        color: #9ca3af;
+        font-size: 0.9rem;
+    }
+
+    /* Number input arrows styling for dark theme */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+        opacity: 1;
+        filter: invert(1);
+    }
+
+    @media (max-width: 768px) {
+        .page-title {
+            font-size: 2rem;
+        }
+
+        .card-body-custom {
+            padding: 2rem;
+        }
+
+        .result-card {
+            padding: 2rem;
+        }
+
+        .result-score {
+            font-size: 2.5rem;
+        }
+
+        .result-message {
+            font-size: 1.2rem;
+        }
+    }
+</style>
+
+<div class="dashboard-container">
+    <h1 class="page-title">Your AI Performance Predictor</h1>
+    
+    <div class="predictor-card">
+        <div class="card-header-custom">
+            <h3>Enter Your Current Performance</h3>
+        </div>
+        <div class="card-body-custom">
+            <form method="POST" action="{{ url_for('student_dashboard') }}">
+                <div class="form-group-custom">
+                    <label class="form-label-custom">Study Hours per Week</label>
+                    <input type="number" step="0.1" name="study_hours" class="form-control-custom" 
+                           value="{{ request.form.study_hours or 20 }}" required>
+                    <small class="form-hint">e.g., 25.5 hours</small>
+                </div>
+
+                <div class="form-group-custom">
+                    <label class="form-label-custom">Attendance Rate (%)</label>
+                    <input type="number" min="0" max="100" name="attendance" class="form-control-custom" 
+                           value="{{ request.form.attendance or 85 }}" required>
+                    <small class="form-hint">0 to 100</small>
+                </div>
+
+                <div class="form-group-custom">
+                    <label class="form-label-custom">Past Exam Score</label>
+                    <input type="number" min="0" max="100" name="past_score" class="form-control-custom" 
+                           value="{{ request.form.past_score or 75 }}" required>
+                    <small class="form-hint">Your previous exam marks</small>
+                </div>
+
+                <button type="submit" class="predict-button">
+                    Predict My Final Score
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if prediction is not none %}
+        {% if prediction >= 80 %}
+            <div class="result-card excellent">
+                <h2>Predicted Final Score:</h2>
+                <div class="result-score">{{ prediction }}</div>
+                <p class="result-message">🎉 Outstanding! You're on track for A+ grade!</p>
+            </div>
+        {% elif prediction >= 70 %}
+            <div class="result-card good">
+                <h2>Predicted Final Score:</h2>
+                <div class="result-score">{{ prediction }}</div>
+                <p class="result-message">👍 Good job! Keep it up!</p>
+            </div>
+        {% elif prediction >= 60 %}
+            <div class="result-card warning">
+                <h2>Predicted Final Score:</h2>
+                <div class="result-score">{{ prediction }}</div>
+                <p class="result-message">⚠️ You're passing, but can do better!</p>
+            </div>
+        {% else %}
+            <div class="result-card danger">
+                <h2>Predicted Final Score:</h2>
+                <div class="result-score">{{ prediction }}</div>
+                <p class="result-message">🚨 Warning: You are at risk! Study more!</p>
+            </div>
+        {% endif %}
+    {% endif %}
+
+    <div class="footer-text">
+        Powered by Machine Learning • Trained on 500+ student records
+    </div>
+</div>
+
+{% endblock %}
