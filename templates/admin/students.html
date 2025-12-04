@@ -70,10 +70,10 @@
     }
 
     .custom-table thead th {
-        padding: 1.2rem 1.5rem;
+        padding: 1.2rem 1rem;
         text-align: left;
         font-weight: 600;
-        font-size: 1rem;
+        font-size: 0.95rem;
         color: white;
         border: none;
         white-space: nowrap;
@@ -90,26 +90,44 @@
     }
 
     .custom-table tbody td {
-        padding: 1.2rem 1.5rem;
+        padding: 1rem;
         color: #9ca3af;
-        font-size: 0.95rem;
+        font-size: 0.9rem;
         border: none;
     }
 
     .custom-table tbody td:first-child {
         color: white;
         font-weight: 700;
-        font-size: 1rem;
+    }
+
+    .email-cell {
+        color: #7269E3 !important;
+        font-size: 0.85rem;
+        max-width: 200px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .email-cell.no-email {
+        color: #ff6b6b !important;
+        font-style: italic;
+    }
+
+    .username-cell {
+        color: #98DEA3 !important;
+        font-weight: 500;
     }
 
     .score-badge {
         display: inline-block;
-        padding: 0.5rem 1rem;
+        padding: 0.4rem 0.8rem;
         border-radius: 25px;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         font-weight: 600;
         text-align: center;
-        min-width: 55px;
+        min-width: 50px;
     }
 
     .score-badge.high {
@@ -124,12 +142,12 @@
 
     .status-badge {
         display: inline-block;
-        padding: 0.5rem 1rem;
+        padding: 0.4rem 0.8rem;
         border-radius: 25px;
-        font-size: 0.9rem;
+        font-size: 0.85rem;
         font-weight: 600;
         text-align: center;
-        min-width: 70px;
+        min-width: 60px;
     }
 
     .status-badge.pass {
@@ -141,11 +159,23 @@
         background: #FF6B6B;
         color: white;
     }
+
+    .info-icon {
+        color: #7269E3;
+        cursor: help;
+        margin-left: 0.3rem;
+        font-size: 0.8rem;
+    }
 </style>
 
 <div class="page-header">
-    <h1 class="page-title">All Students ({{ students|length }})</h1>
-    <a href="/admin/dashboard" class="back-button">← Back to Dashboard</a>
+    <h1 class="page-title">
+        All Students ({{ students|length }})
+        <i class="fas fa-info-circle info-icon" title="Student database with email and user information"></i>
+    </h1>
+    <a href="/admin/dashboard" class="back-button">
+        <i class="fas fa-arrow-left"></i> Back to Dashboard
+    </a>
 </div>
 
 <div class="table-wrapper">
@@ -153,15 +183,17 @@
         <table class="custom-table">
             <thead>
                 <tr>
-                    <th>ID</th>
+                    <th>Student ID</th>
                     <th>Gender</th>
-                    <th>Study Hours</th>
-                    <th>Attendance %</th>
+                    <th>Study Hrs</th>
+                    <th>Attendance</th>
                     <th>Past Score</th>
                     <th>Final Score</th>
                     <th>Status</th>
                     <th>Internet</th>
                     <th>Activities</th>
+                    <th>Email</th>
+                    <!-- <th>Password</th> -->
                 </tr>
             </thead>
             <tbody>
@@ -169,9 +201,12 @@
                 {% set score = s.final_score if s.final_score is not none else 0 %}
                 <tr>
                     <td><strong>{{ s.student_id }}</strong></td>
+                    
+                    
+                    
                     <td>{{ s.gender }}</td>
                     <td>{{ s.study_hours|round(1) }}</td>
-                    <td>{{ s.attendance|round(1) }}</td>
+                    <td>{{ s.attendance|round(1) }}%</td>
                     <td>{{ s.past_scores }}</td>
 
                     <td>
@@ -182,16 +217,75 @@
 
                     <td>
                         <span class="status-badge {{ 'pass' if s.pass_fail == 'Pass' else 'fail' }}">
-                            {{ s.pass_fail }}
+                            {{ s.pass_fail if s.pass_fail else 'Pending' }}
                         </span>
                     </td>
 
-                    <td>{{ s.internet }}</td>
-                    <td>{{ s.extracurricular }}</td>
+                    <td>
+                        {% if s.internet == 'Yes' %}
+                            <i class="fas fa-check-circle" style="color: #98DEA3;"></i> Yes
+                        {% else %}
+                            <i class="fas fa-times-circle" style="color: #FF6B6B;"></i> No
+                        {% endif %}
+                    </td>
+                    
+                    <td>
+                        {% if s.extracurricular == 'Yes' %}
+                            <i class="fas fa-check-circle" style="color: #98DEA3;"></i> Yes
+                        {% else %}
+                            <i class="fas fa-times-circle" style="color: #FF6B6B;"></i> No
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if s.email %}
+                            <span class="email-cell" title="{{ s.email }}">
+                                <i class="fas fa-envelope"></i> {{ s.email }}
+                            </span>
+                        {% else %}
+                            <span class="email-cell no-email">
+                                <i class="fas fa-exclamation-triangle"></i> No email
+                            </span>
+                        {% endif %}
+                    </td>
+                    
+                    <!-- <td>
+                        <span style="color: #ff6b6b; font-family: monospace; font-size: 0.85rem;" title="Hashed password (cannot display plain text)">
+                            <i class="fas fa-lock"></i> ********
+                        </span>
+                    </td> -->
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+</div>
+
+<div class="container mt-4">
+    <div class="row">
+        <div class="col-md-12">
+            <div style="background: #2d3250; padding: 1.5rem; border-radius: 10px; border: 1px solid #3d4463;">
+                <h5 style="color: white; margin-bottom: 1rem;">
+                    <i class="fas fa-info-circle"></i> Information
+                </h5>
+                <div style="color: #9ca3af; font-size: 0.9rem; line-height: 1.8;">
+                    <p style="margin: 0.5rem 0;">
+                        <i class="fas fa-envelope" style="color: #7269E3;"></i> 
+                        <strong style="color: white;">Email:</strong> 
+                        Students with email can use password reset feature
+                    </p>
+                    <p style="margin: 0.5rem 0;">
+                        <i class="fas fa-exclamation-triangle" style="color: #ff6b6b;"></i> 
+                        <strong style="color: white;">No email:</strong> 
+                        Students loaded from CSV (need to register again with email)
+                    </p>
+                    <p style="margin: 0.5rem 0;">
+                        <i class="fas fa-user" style="color: #98DEA3;"></i> 
+                        <strong style="color: white;">Username:</strong> 
+                        Login credentials (same as Student ID)
+                    </p>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 

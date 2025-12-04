@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block title %}Student Registration - SSMS{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
@@ -14,7 +15,6 @@
         font-weight: 700;
         text-align: center;
         margin: 2rem 0;
-
     }
     
     .register-container {
@@ -110,6 +110,7 @@
         padding: 1rem !important;
         font-weight: 600 !important;
         font-size: 1.1rem !important;
+        transition: all 0.3s ease;
     }
     
     .btn-success:hover {
@@ -118,11 +119,18 @@
         background: #a8e8b3 !important;
     }
     
-    .login-link {
-        text-align: center;
-        margin-top: 1.5rem;
-        padding-top: 1.5rem;
-        border-top: 1px solid #3d4463;
+    .text-danger {
+        color: #ff6b6b !important;
+        display: block;
+        font-size: 0.85rem;
+        margin-top: 0.25rem;
+    }
+    
+    .text-muted {
+        color: #7b8199 !important;
+        font-size: 0.85rem;
+        display: block;
+        margin-top: 0.25rem;
     }
     
     .btn-link {
@@ -135,75 +143,119 @@
         color: #8379e8 !important;
         text-decoration: underline !important;
     }
+    
+    .login-link {
+        margin-top: 1.5rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid #3d4463;
+    }
 </style>
 
-<h1 class="page-title">Registeration</h1>
+<h1 class="page-title">Student Registration</h1>
 
 <div class="register-container">
     <div class="register-header">
-        <h2>Register as Student</h2>
+        <h2>Register to Access SSMS</h2>
     </div>
+
     <div class="register-body">
         <form method="POST">
             {{ form.hidden_tag() }}
-            
-            <!-- Row 1: Student ID and Gender -->
+
+            <!-- Row 1: Student ID + Email -->
             <div class="row mb-3">
                 <div class="col-md-6">
                     {{ form.student_id.label(class="form-label") }}
-                    {{ form.student_id(class="form-control", placeholder="e.g., S123") }}
+                    {{ form.student_id(class="form-control" + (" is-invalid" if form.student_id.errors else ""), placeholder="e.g., S751") }}
+                    {% if form.student_id.errors %}
+                        <small class="text-danger">{{ form.student_id.errors[0] }}</small>
+                    {% else %}
+                        <small class="text-muted">This will be your login username</small>
+                    {% endif %}
                 </div>
+
                 <div class="col-md-6">
-                    {{ form.gender.label(class="form-label") }}
-                    {{ form.gender(class="form-select") }}
+                    {{ form.email.label(class="form-label") }}
+                    {{ form.email(class="form-control" + (" is-invalid" if form.email.errors else ""), type="email", placeholder="your.email@example.com") }}
+                    {% if form.email.errors %}
+                        <small class="text-danger">{{ form.email.errors[0] }}</small>
+                    {% else %}
+                        <small class="text-muted">
+                            <i class="fas fa-lock"></i> Required for password reset
+                        </small>
+                    {% endif %}
                 </div>
             </div>
 
-            <!-- Row 2: Password and Confirm Password -->
+            <!-- Row 2: Password + Confirm Password -->
             <div class="row mb-3">
                 <div class="col-md-6">
                     {{ form.password.label(class="form-label") }}
                     <div class="input-wrapper">
-                        {{ form.password(class="form-control", id="password") }}
+                        {{ form.password(class="form-control" + (" is-invalid" if form.password.errors else ""), id="password", placeholder="Min 6 characters") }}
                         <i class="fas fa-eye toggle-password" id="togglePassword1"></i>
                     </div>
+                    {% if form.password.errors %}
+                        <small class="text-danger">{{ form.password.errors[0] }}</small>
+                    {% endif %}
                 </div>
+
                 <div class="col-md-6">
                     {{ form.confirm_password.label(class="form-label") }}
                     <div class="input-wrapper">
-                        {{ form.confirm_password(class="form-control", id="confirm_password") }}
+                        {{ form.confirm_password(class="form-control" + (" is-invalid" if form.confirm_password.errors else ""), id="confirm_password", placeholder="Re-enter password") }}
                         <i class="fas fa-eye toggle-password" id="togglePassword2"></i>
                     </div>
+                    {% if form.confirm_password.errors %}
+                        <small class="text-danger">{{ form.confirm_password.errors[0] }}</small>
+                    {% endif %}
                 </div>
             </div>
 
-            <!-- Row 3: Study Hours, Attendance, Past Scores -->
+            <!-- Row 3: Gender + Parental Education -->
             <div class="row mb-3">
-                <div class="col-md-4">
-                    {{ form.study_hours.label(class="form-label") }}
-                    {{ form.study_hours(class="form-control", placeholder="e.g., 20") }}
+                <div class="col-md-6">
+                    {{ form.gender.label(class="form-label") }}
+                    {{ form.gender(class="form-select") }}
                 </div>
-                <div class="col-md-4">
-                    {{ form.attendance.label(class="form-label") }}
-                    {{ form.attendance(class="form-control", placeholder="e.g., 85") }}
-                </div>
-                <div class="col-md-4">
-                    {{ form.past_scores.label(class="form-label") }}
-                    {{ form.past_scores(class="form-control", placeholder="e.g., 75") }}
-                </div>
-            </div>
-
-            <!-- Row 4: Parental Education, Internet, Extracurricular -->
-            <div class="row mb-3">
-                <div class="col-md-4">
+                <div class="col-md-6">
                     {{ form.parental_edu.label(class="form-label") }}
                     {{ form.parental_edu(class="form-select") }}
                 </div>
+            </div>
+
+            <!-- Row 4: Study Hours + Attendance + Past Scores -->
+            <div class="row mb-3">
                 <div class="col-md-4">
+                    {{ form.study_hours.label(class="form-label") }}
+                    {{ form.study_hours(class="form-control" + (" is-invalid" if form.study_hours.errors else ""), placeholder="e.g., 15") }}
+                    {% if form.study_hours.errors %}
+                        <small class="text-danger">{{ form.study_hours.errors[0] }}</small>
+                    {% endif %}
+                </div>
+                <div class="col-md-4">
+                    {{ form.attendance.label(class="form-label") }}
+                    {{ form.attendance(class="form-control" + (" is-invalid" if form.attendance.errors else ""), placeholder="e.g., 85") }}
+                    {% if form.attendance.errors %}
+                        <small class="text-danger">{{ form.attendance.errors[0] }}</small>
+                    {% endif %}
+                </div>
+                <div class="col-md-4">
+                    {{ form.past_scores.label(class="form-label") }}
+                    {{ form.past_scores(class="form-control" + (" is-invalid" if form.past_scores.errors else ""), placeholder="e.g., 75") }}
+                    {% if form.past_scores.errors %}
+                        <small class="text-danger">{{ form.past_scores.errors[0] }}</small>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Row 5: Internet & Extracurricular -->
+            <div class="row mb-4">
+                <div class="col-md-6">
                     {{ form.internet.label(class="form-label") }}
                     {{ form.internet(class="form-select") }}
                 </div>
-                <div class="col-md-4">
+                <div class="col-md-6">
                     {{ form.extracurricular.label(class="form-label") }}
                     {{ form.extracurricular(class="form-select") }}
                 </div>
@@ -213,9 +265,23 @@
                 {{ form.submit(class="btn btn-success btn-lg") }}
             </div>
         </form>
-        
-        <div class="login-link">
-            <a class="btn btn-link">Already have an account? </a><a href="/login" class="btn btn-link">Login</a>
+
+        <div class="login-link text-center">
+            <p style="color:#b8bcc8">
+                Already have an account? 
+                <a href="/login" class="btn-link">Login here</a>
+            </p>
+        </div>
+
+        <div class="mt-3">
+            <small class="text-muted">
+                <i class="fas fa-info-circle"></i> 
+                <strong>Note:</strong> Your registration will be reviewed by admin before approval.
+            </small><br>
+            <small class="text-muted">
+                <i class="fas fa-envelope"></i> 
+                <strong>Important:</strong> Provide a valid email for password reset functionality.
+            </small>
         </div>
     </div>
 </div>

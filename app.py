@@ -4,7 +4,7 @@ from flask_socketio import SocketIO
 from models import db, User, Student, PendingRequest
 from forms import LoginForm, StudentRegisterForm, TeacherRegisterForm
 from config import Config
-from utils import load_and_train_model, predict_score, generate_plots
+from utils import load_and_train_model, predict_score, generate_plots, init_mail, send_reset_email, generate_reset_token, verify_reset_token
 import pandas as pd
 import json
 import os
@@ -17,17 +17,28 @@ app.config.from_object(Config)
 app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
 db.init_app(app)
 
-# SocketIO - Computer Networks: WebSocket Protocol (Full-duplex communication)
 socketio = SocketIO(app, cors_allowed_origins="*")
+init_mail(app)
 
 login_manager = LoginManager()
 login_manager.init_app(app)
 login_manager.login_view = 'login'
 
-# Global ML
 model = None
 df_global = None
 plot1 = plot2 = plot3 = None
+
+# ====================== JSON FILTER FOR TEMPLATES ======================
+@app.template_filter('from_json')
+def from_json_filter(value):
+    """Convert JSON string to Python dict for use in templates"""
+    try:
+        if value:
+            return json.loads(value)
+        return {}
+    except Exception as e:
+        print(f"[JSON Filter Error] {e}")
+        return {}
 
 def load_ml_resources():
     global model, df_global, plot1, plot2, plot3
@@ -42,116 +53,54 @@ def load_user(user_id):
     return User.query.get(int(user_id))
 
 def send_notification(message):
-    """
-    Computer Networks: WebSocket real-time communication
-    Uses SocketIO for bidirectional client-server communication
-    """
     socketio.emit('new_request', {'message': message})
 
-# ====================== COOKIE HELPERS (CN: HTTP State Management) ======================
-
+# ====================== COOKIE HELPERS ======================
 def get_user_theme():
-    """
-    Computer Networks: HTTP Cookies for stateless protocol
-    Retrieves theme preference from client-side cookie storage
-    """
     return request.cookies.get('theme', 'dark')
 
 def get_user_language():
-    """CN: Cookie-based language preference"""
     return request.cookies.get('language', 'en')
 
 def save_last_page():
-    """CN: Session state tracking using cookies"""
     if current_user.is_authenticated:
         return request.cookies.get('last_page', '/')
     return '/'
 
 def track_last_page(response):
-    """
-    Computer Networks: HTTP Cookie Creation
-    Sets cookie with domain, path, expiry (Max-Age), and security flags
-    """
     if current_user.is_authenticated and request.endpoint not in ['login', 'logout', 'static']:
-        response.set_cookie(
-            'last_page',  # Cookie Name
-            request.path,  # Cookie Value
-            max_age=60*60*24*7,  # 7 days (in seconds)
-            httponly=False,  # Accessible via JavaScript
-            secure=False,  # HTTPS only (set True in production)
-            samesite='Lax'  # CSRF protection (Strict/Lax/None)
-        )
+        response.set_cookie('last_page', request.path, max_age=60*60*24*7,
+                            httponly=False, secure=False, samesite='Lax')
     return response
 
 def track_visit(f):
-    """Decorator to automatically track page visits"""
     @wraps(f)
     def decorated_function(*args, **kwargs):
         resp = make_response(f(*args, **kwargs))
         return track_last_page(resp)
     return decorated_function
 
-# ====================== PREFERENCE ROUTES (CN: Client-Server State) ======================
-
+# ====================== PREFERENCE ROUTES ======================
 @app.route('/set-theme/<theme>')
 def set_theme(theme):
-    """
-    Computer Networks: HTTP Cookie-based State Management
-    
-    Concept: HTTP is stateless - cookies add state persistence
-    Cookie Components:
-    - Name-Value pair: 'theme=dark'
-    - Expiry: Max-Age (seconds until expiration)
-    - Domain: Which domain can access
-    - Path: Which paths can access
-    - Secure flag: HTTPS only
-    - HttpOnly flag: Not accessible via JavaScript
-    - SameSite: CSRF protection
-    """
     resp = make_response(redirect(request.referrer or '/'))
-    resp.set_cookie(
-        'theme',  # Cookie name
-        theme,  # Cookie value (dark/light)
-        max_age=60*60*24*365,  # 1 year
-        httponly=False,  # Accessible via JS for theme switching
-        secure=False,  # Set True for HTTPS
-        samesite='Lax'  # Protects against CSRF
-    )
+    resp.set_cookie('theme', theme, max_age=60*60*24*365,
+                    httponly=False, secure=False, samesite='Lax')
     flash(f'Theme changed to {theme.capitalize()}!', 'success')
     return resp
 
 @app.route('/set-language/<lang>')
 def set_language(lang):
-    """
-    CN: Cookie-based language preference storage
-    Demonstrates persistent client-side state
-    """
     resp = make_response(redirect(request.referrer or '/'))
-    resp.set_cookie(
-        'language',
-        lang,
-        max_age=60*60*24*365,
-        httponly=False,
-        secure=False,
-        samesite='Lax'
-    )
+    resp.set_cookie('language', lang, max_age=60*60*24*365,
+                    httponly=False, secure=False, samesite='Lax')
     lang_name = "English" if lang == "en" else "اردو"
     flash(f'Language changed to {lang_name}!', 'success')
     return resp
 
-# ====================== AUTO-LOGIN (CN: Session Management) ======================
-
+# ====================== AUTO-LOGIN ======================
 @app.before_request
 def auto_login_from_cookie():
-    """
-    Computer Networks: Cookie-based Session Persistence
-    
-    Concept: Persistent authentication across browser sessions
-    - Session cookie: Expires when browser closes
-    - Persistent cookie: Survives browser restart (Remember Me)
-    
-    Security: Uses secure token validation
-    """
     if request.endpoint in ['login', 'register_student', 'register_teacher', 'static']:
         return
     
@@ -161,17 +110,12 @@ def auto_login_from_cookie():
         
         if user_id and user_token:
             user = User.query.get(int(user_id))
-            # Token validation (simple - use JWT/HMAC in production)
             if user and user_token == f"secure_token_{user.id}_{user.username}":
                 login_user(user, remember=True)
-                print(f"[CN: Auto-login] User {user.username} authenticated via cookie")
+                print(f"[Auto-login] User {user.username} authenticated")
 
 @app.context_processor
 def inject_preferences():
-    """
-    Inject user preferences from cookies into all templates
-    Makes theme/language available globally
-    """
     return {
         'user_theme': get_user_theme(),
         'user_language': get_user_language(),
@@ -200,9 +144,10 @@ def initialize_database():
                     user.set_password('12345')
                     db.session.add(user)
                     db.session.flush()
-                    Student(
+                    student = Student(
                         user_id=user.id,
                         student_id=row['Student_ID'],
+                        email=None,
                         gender=row['Gender'],
                         study_hours=row['Study_Hours_per_Week'],
                         attendance=row['Attendance_Rate'],
@@ -212,11 +157,12 @@ def initialize_database():
                         extracurricular=row['Extracurricular_Activities'],
                         final_score=row['Final_Exam_Score'],
                         pass_fail=row['Pass_Fail']
-                    ).save()
+                    )
+                    db.session.add(student)
             db.session.commit()
             print(f"Loaded {len(df)} students!")
 
-# ====================== ROUTES ======================
+# ====================== MAIN ROUTES ======================
 @app.route('/')
 @track_visit
 def index():
@@ -231,49 +177,23 @@ def index():
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
-    """
-    Computer Networks: HTTP POST Method for Authentication
-    
-    CN Concepts:
-    - HTTP Methods: GET (retrieve) vs POST (submit sensitive data)
-    - Cookies: Set-Cookie header in HTTP response
-    - Session Management: Server-side state + client-side cookie
-    - Security: HttpOnly flag prevents XSS attacks
-    """
     form = LoginForm()
     if form.validate_on_submit():
         user = User.query.filter_by(username=form.username.data).first()
         if user and user.check_password(form.password.data):
             if user.role == 'admin' or user.is_approved:
                 login_user(user, remember=True)
-                
-                # CN: Create HTTP Response with Set-Cookie headers
                 resp = make_response(redirect('/'))
                 
-                # Remember Me Feature - CN: Persistent Cookie
                 if form.remember_me.data:
-                    print(f"[CN: Cookie Creation] Remember Me enabled for {user.username}")
-                    
-                    # Cookie 1: User ID (for quick lookup)
-                    resp.set_cookie(
-                        'remember_user_id',
-                        str(user.id),
-                        max_age=60*60*24*30,  # 30 days
-                        httponly=True,  # XSS Protection
-                        secure=False,  # HTTPS in production
-                        samesite='Strict'  # CSRF Protection
-                    )
-                    
-                    # Cookie 2: Secure Token (authentication proof)
-                    resp.set_cookie(
-                        'remember_token',
-                        f"secure_token_{user.id}_{user.username}",
-                        max_age=60*60*24*30,
-                        httponly=True,
-                        secure=False,
-                        samesite='Strict'
-                    )
-                    
+                    print(f"[Cookie] Remember Me enabled for {user.username}")
+                    resp.set_cookie('remember_user_id', str(user.id),
+                                    max_age=60*60*24*30, httponly=True,
+                                    secure=False, samesite='Strict')
+                    resp.set_cookie('remember_token',
+                                    f"secure_token_{user.id}_{user.username}",
+                                    max_age=60*60*24*30, httponly=True,
+                                    secure=False, samesite='Strict')
                     flash('✅ You will be remembered for 30 days!', 'info')
                 
                 return resp
@@ -286,46 +206,134 @@ def login():
 @app.route('/logout')
 @login_required
 def logout():
-    """
-    CN: Clear all cookies and terminate session
-    Sends Set-Cookie headers with max_age=0 to delete cookies
-    """
     logout_user()
     resp = make_response(redirect('/login'))
-    
-    # Delete all authentication cookies
     resp.set_cookie('remember_user_id', '', max_age=0)
     resp.set_cookie('remember_token', '', max_age=0)
-    
-    print("[CN: Cookie Deletion] All authentication cookies cleared")
+    print("[Cookie Deletion] Authentication cookies cleared")
     flash('Logged out successfully!', 'success')
     return resp
 
-# Registration routes remain same
+# ====================== PASSWORD RESET ======================
+@app.route('/forgot-password', methods=['GET', 'POST'])
+def forgot_password():
+    if request.method == 'POST':
+        email = request.form.get('email', '').strip().lower()
+        
+        if not email:
+            flash('❌ Please enter your email address!', 'danger')
+            return render_template("forgot_password.html")
+        
+        student = Student.query.filter_by(email=email).first()
+        
+        if student:
+            user = User.query.get(student.user_id)
+            if user:
+                token = generate_reset_token(email)
+                reset_url = url_for('reset_password', token=token, _external=True)
+                
+                print(f"[SMTP] Sending reset link to {email}")
+                print(f"[URL] {reset_url}")
+                
+                if send_reset_email(email, reset_url):
+                    flash('✅ Password reset link sent! Check your inbox.', 'success')
+                    print(f"[SMTP] ✓ Email sent to {email}")
+                else:
+                    flash('❌ Failed to send email. Try again later.', 'danger')
+                    print(f"[SMTP] ✗ Email delivery failed")
+                    
+                return render_template("forgot_password.html")
+        
+        flash('✅ If your email exists, you will receive a reset link.', 'info')
+        print(f"[Security] Email not found: {email}")
+        
+        return render_template("forgot_password.html")
+    
+    return render_template("forgot_password.html")
+
+
+@app.route('/reset-password/<token>', methods=['GET', 'POST'])
+def reset_password(token):
+    email = verify_reset_token(token, max_age=3600)
+    
+    if not email:
+        flash('❌ Invalid or expired link! Request a new one.', 'danger')
+        return redirect('/forgot-password')
+    
+    if request.method == 'POST':
+        password = request.form.get('password')
+        confirm_password = request.form.get('confirm_password')
+        
+        if not password or not confirm_password:
+            flash('❌ Fill all fields!', 'danger')
+            return render_template("reset_password.html", token=token)
+        
+        if password != confirm_password:
+            flash('❌ Passwords do not match!', 'danger')
+            return render_template("reset_password.html", token=token)
+        
+        if len(password) < 6:
+            flash('❌ Password must be at least 6 characters!', 'danger')
+            return render_template("reset_password.html", token=token)
+        
+        student = Student.query.filter_by(email=email).first()
+        if student:
+            user = User.query.get(student.user_id)
+            if user:
+                user.set_password(password)
+                db.session.commit()
+                
+                print(f"[Security] Password updated for {email}")
+                
+                resp = make_response(redirect('/login'))
+                resp.set_cookie('remember_user_id', '', max_age=0)
+                resp.set_cookie('remember_token', '', max_age=0)
+                
+                flash('✅ Password reset successful! Login now.', 'success')
+                return resp
+        
+        flash('❌ User not found!', 'danger')
+        return redirect('/login')
+    
+    return render_template("reset_password.html", token=token)
+
+# ====================== REGISTRATION ======================
 @app.route('/register/student', methods=['GET', 'POST'])
 def register_student():
     form = StudentRegisterForm()
     if form.validate_on_submit():
         if User.query.filter_by(username=form.student_id.data).first():
-            flash('Student ID exists!', 'danger')
-        elif form.password.data != form.confirm_password.data:
+            flash('Student ID already exists!', 'danger')
+            return render_template('register_student.html', form=form)
+        
+        if Student.query.filter_by(email=form.email.data.lower()).first():
+            flash('Email already registered!', 'danger')
+            return render_template('register_student.html', form=form)
+        
+        if form.password.data != form.confirm_password.data:
             flash('Passwords do not match!', 'danger')
-        else:
-            user = User(username=form.student_id.data, role='student', is_approved=False)
-            user.set_password(form.password.data)
-            db.session.add(user)
-            db.session.flush()
-            details = {k: v for k, v in form.data.items() if k not in ['password', 'confirm_password', 'csrf_token', 'submit']}
-            req = PendingRequest(
-                user_id=user.id,
-                request_type='student',
-                student_details=json.dumps(details)
-            )
-            db.session.add(req)
-            db.session.commit()
-            send_notification(f"New student registration: {form.student_id.data}")
-            flash('Registration sent!', 'success')
-            return redirect('/login')
+            return render_template('register_student.html', form=form)
+        
+        user = User(username=form.student_id.data, role='student', is_approved=False)
+        user.set_password(form.password.data)
+        db.session.add(user)
+        db.session.flush()
+        
+        details = {k: v for k, v in form.data.items() 
+                  if k not in ['password', 'confirm_password', 'csrf_token', 'submit']}
+        
+        req = PendingRequest(
+            user_id=user.id, 
+            request_type='student',
+            student_details=json.dumps(details)
+        )
+        db.session.add(req)
+        db.session.commit()
+        
+        send_notification(f"New student: {form.student_id.data} ({form.email.data})")
+        flash('✅ Registration sent! Wait for admin approval.', 'success')
+        return redirect('/login')
+    
     return render_template('register_student.html', form=form)
 
 @app.route('/register/teacher', methods=['GET', 'POST'])
@@ -344,11 +352,12 @@ def register_teacher():
             pending = PendingRequest(user_id=user.id, request_type='teacher')
             db.session.add(pending)
             db.session.commit()
-            send_notification(f"New teacher registration: {form.username.data}")
-            flash('Teacher registration sent! Waiting for admin approval.', 'success')
+            send_notification(f"New teacher: {form.username.data}")
+            flash('✅ Teacher registration sent!', 'success')
             return redirect('/login')
     return render_template('register_teacher.html', form=form)
 
+# ====================== ADMIN ROUTES ======================
 @app.route('/admin/dashboard')
 @login_required
 @track_visit
@@ -358,8 +367,9 @@ def admin_dashboard():
     total = Student.query.count()
     passed = Student.query.filter_by(pass_fail='Pass').count()
     pending = PendingRequest.query.count()
-    return render_template('admin/dashboard.html', total=total, passed=passed, failed=total-passed, pending=pending,
-                           plot1=plot1, plot2=plot2, plot3=plot3)
+    return render_template('admin/dashboard.html', total=total, passed=passed,
+                          failed=total-passed, pending=pending,
+                          plot1=plot1, plot2=plot2, plot3=plot3)
 
 @app.route('/admin/students')
 @login_required
@@ -373,8 +383,21 @@ def admin_students():
 @login_required
 @track_visit
 def admin_pending():
-    if current_user.role != 'admin': return redirect('/')
+    if current_user.role != 'admin': 
+        return redirect('/')
+    
     requests = PendingRequest.query.order_by(PendingRequest.requested_at.desc()).all()
+    
+    # ✅ Parse JSON in Python (safer than template filter)
+    for req in requests:
+        if req.student_details:
+            try:
+                req.parsed_details = json.loads(req.student_details)
+            except:
+                req.parsed_details = {}
+        else:
+            req.parsed_details = {}
+    
     return render_template('admin/pending.html', requests=requests)
 
 @app.route('/admin/approve/<int:req_id>')
@@ -390,6 +413,7 @@ def approve_request(req_id):
         student = Student(
             user_id=user.id,
             student_id=user.username,
+            email=details.get('email', '').lower(),
             gender=details.get('gender'),
             study_hours=details.get('study_hours'),
             attendance=details.get('attendance'),
@@ -402,7 +426,7 @@ def approve_request(req_id):
     
     db.session.delete(req)
     db.session.commit()
-    flash('Request approved successfully!', 'success')
+    flash('✅ Request approved!', 'success')
     return redirect('/admin/pending')
 
 @app.route('/admin/reject/<int:req_id>')
@@ -414,14 +438,16 @@ def reject_request(req_id):
     db.session.delete(req)
     db.session.delete(user)
     db.session.commit()
-    flash('Request rejected and deleted.', 'danger')
+    flash('❌ Request rejected!', 'danger')
     return redirect('/admin/pending')
 
+# ====================== TEACHER/STUDENT ROUTES ======================
 @app.route('/teacher/dashboard')
 @login_required
 @track_visit
 def teacher_dashboard():
-    if current_user.role != 'teacher' or not current_user.is_approved: return redirect('/')
+    if current_user.role != 'teacher' or not current_user.is_approved: 
+        return redirect('/')
     low_att = Student.query.filter(Student.attendance < 75).all()
     at_risk = Student.query.filter(Student.final_score < 60).all()
     return render_template('teacher/dashboard.html', low_att=low_att, at_risk=at_risk)
@@ -430,7 +456,8 @@ def teacher_dashboard():
 @login_required
 @track_visit
 def student_dashboard():
-    if current_user.role != 'student' or not current_user.is_approved: return redirect('/')
+    if current_user.role != 'student' or not current_user.is_approved: 
+        return redirect('/')
     student = Student.query.filter_by(user_id=current_user.id).first()
     prediction = None
     if request.method == 'POST':
@@ -451,12 +478,10 @@ def student_dashboard():
 if __name__ == '__main__':
     initialize_database()
     load_ml_resources()
-    print("=" * 60)
-    print("SSMS Starting on http://127.0.0.1:5000")
-    print("Computer Networks Features Enabled:")
-    print("  ✓ HTTP Cookies (State Management)")
-    print("  ✓ Session Persistence (Remember Me)")
-    print("  ✓ WebSocket (Real-time Notifications)")
-    print("  ✓ HTTP Headers (Security Flags)")
-    print("=" * 60)
+    print("=" * 70)
+    print("🚀 SSMS Starting on http://127.0.0.1:5000")
+    print("=" * 70)
+    print("✓ Email-based password reset enabled")
+    print("✓ Gmail SMTP with clickable links")
+    print("=" * 70)
     socketio.run(app, host='127.0.0.1', port=5000, debug=True)

@@ -1,10 +1,28 @@
+"""
+utils.py - FIXED VERSION
+✓ Clickable email links in Gmail
+✓ Support for real email addresses
+✓ Better HTML rendering
+"""
+
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sklearn.model_selection import train_test_split
 import plotly.express as px
 import plotly.graph_objects as go
+from flask_mail import Mail, Message
+from itsdangerous import URLSafeTimedSerializer
+from flask import url_for, current_app
+import smtplib
+
+mail = Mail()
+
+# =====================================================
+# MACHINE LEARNING FUNCTIONS (Same as before)
+# =====================================================
 
 def load_and_train_model():
+    """Load CSV data and train Linear Regression model"""
     df = pd.read_csv('student_perfor.csv').drop_duplicates()
     X = df[['Study_Hours_per_Week', 'Attendance_Rate', 'Past_Exam_Scores']]
     y = df['Final_Exam_Score']
@@ -14,6 +32,17 @@ def load_and_train_model():
     return model, df
 
 def predict_score(hours, attendance, past_score, model):
+    """Predict final exam score using trained model"""
+    try:
+        import numpy as np
+        pred = model.predict(np.array([[hours, attendance, past_score]]))
+        return round(float(pred[0]), 1)
+    except Exception as e:
+        print("Prediction error:", e)
+        return "Error"
+
+def predict_score(hours, attendance, past_score, model):
+    """Predict final exam score using trained model"""
     try:
         import numpy as np
         pred = model.predict(np.array([[hours, attendance, past_score]]))
@@ -25,9 +54,9 @@ def predict_score(hours, attendance, past_score, model):
 def generate_plots(df):
     """Generate beautiful, professional dark-themed plots"""
     
-    # Color schemes - UPDATED GENDER COLORS
+    # Color schemes
     pass_fail_colors = {'Pass': '#98DEA3', 'Fail': '#FF6B6B'}
-    gender_colors = {'Male': '#17A2B8', 'Female': '#FF6B6B'}  # Cyan & Orange for contrast
+    gender_colors = {'Male': '#17A2B8', 'Female': '#FF6B6B'}
     education_colors = {
         'High School': '#FF6B6B',
         'Bachelor': '#FDB022', 
@@ -101,16 +130,16 @@ def generate_plots(df):
         config={'displayModeBar': True, 'displaylogo': False}
     )
     
-    # Plot 2: Score Distribution by Gender - UPDATED WITH BETTER COLORS
+    # Plot 2: Score Distribution by Gender
     fig2 = px.histogram(
         df,
         x='Final_Exam_Score',
         color='Gender',
-        color_discrete_map=gender_colors,  # Cyan & Orange
+        color_discrete_map=gender_colors,
         nbins=25,
         labels={'Final_Exam_Score': 'Final Exam Score', 'count': 'Count'},
         barmode='overlay',
-        opacity=0.75  # Increased opacity for better visibility
+        opacity=0.75
     )
     
     fig2.update_layout(
@@ -146,7 +175,6 @@ def generate_plots(df):
         margin={'l': 60, 'r': 40, 't': 70, 'b': 60}
     )
     
-    # Add border to bars for better distinction
     fig2.update_traces(
         marker={
             'line': {'width': 1.5, 'color': 'rgba(255, 255, 255, 0.3)'}
@@ -159,12 +187,10 @@ def generate_plots(df):
         config={'displayModeBar': True, 'displaylogo': False}
     )
     
-    # Plot 3: Parental Education Impact - ALL LEVELS
+    # Plot 3: Parental Education Impact
     fig3 = go.Figure()
     
-    # Get all unique education levels from data
     education_levels = df['Parental_Education_Level'].unique()
-    
     
     for edu_level in education_levels:
         edu_data = df[df['Parental_Education_Level'] == edu_level]['Final_Exam_Score']
@@ -175,9 +201,6 @@ def generate_plots(df):
             '#98DEA3' if normalized == 'masters' else
             '#7269E3'
         )
-        
-        # Get color for this education level
-        
         
         fig3.add_trace(go.Box(
             y=edu_data,
@@ -223,3 +246,166 @@ def generate_plots(df):
     )
     
     return p1, p2, p3
+
+# =====================================================
+# EMAIL FUNCTIONS - FIXED VERSION
+# =====================================================
+
+def init_mail(app):
+    """Initialize Flask-Mail"""
+    mail.init_app(app)
+    print("=" * 70)
+    print("✓ SMTP Mail Service Initialized")
+    print(f"  Server: {app.config['MAIL_SERVER']}:{app.config['MAIL_PORT']}")
+    print("=" * 70)
+
+def generate_reset_token(email):
+    """Generate secure token with HMAC"""
+    serializer = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
+    return serializer.dumps(email, salt=current_app.config['SECURITY_PASSWORD_SALT'])
+
+def verify_reset_token(token, max_age=3600):
+    """Verify token and check expiry"""
+    serializer = URLSafeTimedSerializer(current_app.config['SECRET_KEY'])
+    try:
+        email = serializer.loads(token, salt=current_app.config['SECURITY_PASSWORD_SALT'], max_age=max_age)
+        return email
+    except Exception as e:
+        print(f"[Token Error] {str(e)}")
+        return None
+
+def send_reset_email(user_email, reset_url):
+    """
+    FIXED: Gmail-compatible HTML with clickable links
+    Key fixes:
+    1. Proper link formatting with full URL
+    2. Button as table-based layout (more reliable)
+    3. Plain link as fallback
+    """
+    try:
+        msg = Message(
+            subject="🔐 Password Reset - SSMS",
+            recipients=[user_email],
+            sender=current_app.config['MAIL_DEFAULT_SENDER']
+        )
+        
+        # FIXED HTML - Gmail-compatible with clickable links
+        msg.html = f"""
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 20px; font-family: Arial, sans-serif; background-color: #f4f4f4;">
+    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; margin: 0 auto; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
+        <!-- Header -->
+        <tr>
+            <td style="background: linear-gradient(135deg, #7269E3, #8379e8); padding: 30px; text-align: center;">
+                <h1 style="color: white; margin: 0; font-size: 28px;">🔐 Password Reset</h1>
+            </td>
+        </tr>
+        
+        <!-- Content -->
+        <tr>
+            <td style="padding: 40px 30px;">
+                <p style="color: #333; font-size: 16px; line-height: 1.6; margin: 0 0 15px 0;">Assalam-o-Alaikum,</p>
+                
+                <p style="color: #333; font-size: 16px; line-height: 1.6; margin: 0 0 15px 0;">
+                    You requested to reset your password for <strong>SSMS</strong> (Student Success Management System).
+                </p>
+                
+                <p style="color: #333; font-size: 16px; line-height: 1.6; margin: 0 0 25px 0;">
+                    Click the button below to create a new password:
+                </p>
+                
+                <!-- Button (table-based for Gmail compatibility) -->
+                <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                    <tr>
+                        <td align="center" style="padding: 20px 0;">
+                            <table cellpadding="0" cellspacing="0" border="0">
+                                <tr>
+                                    <td align="center" style="background-color: #7269E3; border-radius: 8px;">
+                                        <a href="{reset_url}" target="_blank" style="display: inline-block; padding: 15px 40px; color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 600; font-family: Arial, sans-serif;">
+                                            Reset Password Now
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Warning Box -->
+                <table width="100%" cellpadding="15" cellspacing="0" border="0" style="background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px; margin: 20px 0;">
+                    <tr>
+                        <td>
+                            <p style="margin: 0 0 10px 0; color: #333; font-size: 14px;"><strong>⚠️ Security Notice:</strong></p>
+                            <ul style="margin: 0; padding-left: 20px; color: #666; font-size: 14px; line-height: 1.6;">
+                                <li>This link expires in <strong>1 hour</strong></li>
+                                <li>If you didn't request this, ignore this email</li>
+                                <li>Never share this link with anyone</li>
+                            </ul>
+                        </td>
+                    </tr>
+                </table>
+                
+                <!-- Fallback Link -->
+                <p style="color: #666; font-size: 14px; line-height: 1.6; margin: 20px 0 0 0;">
+                    <strong>Or copy this link:</strong>
+                </p>
+                <p style="margin: 5px 0 0 0;">
+                    <a href="{reset_url}" target="_blank" style="color: #7269E3; word-break: break-all; font-size: 13px;">{reset_url}</a>
+                </p>
+            </td>
+        </tr>
+        
+        <!-- Footer -->
+        <tr>
+            <td style="background: #f9f9f9; padding: 20px; text-align: center;">
+                <p style="margin: 0 0 10px 0; color: #333; font-size: 14px; font-weight: 600;">SSMS - Student Success Management System</p>
+                <p style="margin: 0; color: #999; font-size: 12px;">
+                    This is an automated email from SSMS<br>
+                    Computer Networks: SMTP Protocol (Port 587 TLS)
+                </p>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>
+        """
+        
+        # Plain text version (important for compatibility)
+        msg.body = f"""
+Password Reset Request - SSMS
+
+Assalam-o-Alaikum,
+
+You requested to reset your password for SSMS.
+
+Click this link to reset your password:
+{reset_url}
+
+⚠️ IMPORTANT:
+• This link expires in 1 hour
+• If you didn't request this, please ignore
+• Never share this link
+
+---
+SSMS - Student Success Management System
+        """
+        
+        print(f"[SMTP] Sending to: {user_email}")
+        print(f"[SMTP] Reset URL: {reset_url}")
+        
+        mail.send(msg)
+        
+        print(f"[SMTP] ✓ Email sent successfully!")
+        return True
+        
+    except smtplib.SMTPAuthenticationError:
+        print("[SMTP ERROR] ❌ Authentication failed!")
+        return False
+    except Exception as e:
+        print(f"[Email Error] ❌ {str(e)}")
+        return False
